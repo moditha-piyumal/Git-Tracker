@@ -1,16 +1,8 @@
 // tracker/utils/health.js
 const fs = require("fs");
-const path = require("path");
-// const Database = require("better-sqlite3");
-// Use Electron-compatible build when running inside Electron
-const isElectron = !!process.versions.electron;
-const Database = isElectron
-	? require("../../electron_modules/node_modules/better-sqlite3")
-	: require("better-sqlite3");
+const { dbPath } = require("../storage");
+const { openReader } = require("../db");
 
-const dbPath = path.join(__dirname, "..", "data", "gittracker.db");
-
-// 1️⃣ Check DB file presence and writability
 function dbExistsAndWritable() {
 	try {
 		if (!fs.existsSync(dbPath)) {
@@ -30,7 +22,7 @@ function recentSuccess(hours = 36) {
 			return { ok: false, reason: "not_found" };
 		}
 
-		db = new Database(dbPath, { readonly: true });
+		db = openReader();
 		const stmt = db.prepare(
 			"SELECT finished_at FROM runs WHERE status='success' ORDER BY finished_at DESC LIMIT 1"
 		);

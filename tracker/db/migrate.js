@@ -1,10 +1,6 @@
 // tracker/db/migrate.js
-const db = require("./index");
-
-function runMigrations() {
-	try {
-		console.log("🧩 Running database migrations...");
-
+function runMigrations(db) {
+	db.transaction(() => {
 		const schema = `
     -- repos: each tracked repository
     CREATE TABLE IF NOT EXISTS repos (
@@ -66,7 +62,6 @@ function runMigrations() {
     `;
 
 		db.exec(schema);
-		console.log("✅ Database ready: tables ensured.");
 
 		// ------------------------------------------------------------------
 		// 🔧 Safe column upgrade checks (in case of schema evolution)
@@ -88,11 +83,13 @@ function runMigrations() {
 			"finished_at",
 			"ALTER TABLE runs ADD COLUMN finished_at TEXT;"
 		);
-
-		console.log("✅ Migration check complete. All tables and columns ready.");
-	} catch (err) {
-		console.error("❌ Migration failed:", err.message);
-	}
+	}).immediate();
 }
 
 module.exports = { runMigrations };
+
+if (require.main === module) {
+	const db = require("./index").openDatabase();
+	console.log("Database ready", db.name);
+	db.close();
+}

@@ -1,0 +1,87 @@
+{
+  "name": "git-tracker-v2",
+  "productName": "Git Tracker",
+  "version": "2.1.0",
+  "description": "Track local Git activity and review daily progress.",
+  "author": "Moditha Piyumal",
+  "license": "ISC",
+  "main": "tracker/entry.js",
+  "scripts": {
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.modithapiyumal.gittracker",
+    "directories": {
+      "output": "../dist"
+    },
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+    ],
+    "files": [
+      "package.json",
+      "!node_modules/better-sqlite3/{src,deps}/**/*",
+      "!node_modules/better-sqlite3/prebuilds/!(win32-x64).node",
+      {
+        "from": "../tracker",
+        "to": "tracker",
+        "filter": [
+          "entry.js",
+          "coreTracker.js",
+          "scheduled.js",
+          "schedule.js",
+          "schedule.ps1",
+          "storage.js",
+          "activity.js",
+          "repoScanner.js",
+          "backup/*.js",
+          "utils/*.js",
+          "db/index.js",
+          "db/migrate.js",
+          "electron/*.js",
+          "electron/*.html",
+          "electron/*.css",
+          "electron/history/*.js",
+          "electron/history/*.html",
+          "electron/modules/*.js",
+          "electron/settings/*.js",
+          "electron/settings/*.html",
+          "electron/settings/*.css"
+        ]
+      },
+      {
+        "from": "../assets",
+        "to": "assets",
+        "filter": [
+          "git-tracker.ico"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "../assets/git-tracker.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Git Tracker",
+      "installerIcon": "../assets/git-tracker.ico",
+      "uninstallerIcon": "../assets/git-tracker.ico",
+      "installerHeaderIcon": "../assets/git-tracker.ico",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Git-Tracker-Setup-${version}.${ext}",
+      "include": "installer.nsh"
+    }
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "chart.js": "4.5.1",
+    "chartjs-plugin-zoom": "2.0.1"
+  },
+  "devDependencies": {
+    "electron": "45.8.0",
+    "electron-builder": "26.18.0"
+  }
+}

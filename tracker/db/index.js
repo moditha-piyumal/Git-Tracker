@@ -1,20 +1,31 @@
-// tracker/db/index.js
-const Database = require("better-sqlite3");
-const path = require("path");
-const fs = require("fs");
+const { dbPath, ensureStorage } = require("../storage");
+const { runMigrations } = require("./migrate");
+// The installer includes its own native SQLite build. The source checkout
+// keeps the Node 20 and development Electron bindings separate.
+const packaged = process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE &&
+	require("electron").app.isPackaged;
+const Database = packaged
+	? require("better-sqlite3/win32-x64")
+	: process.versions.electron
+		? require("../../electron_modules/node_modules/better-sqlite3")
+		: require("better-sqlite3");
 
-// ensure the data folder exists
-const DATA_DIR = path.join(__dirname, "..", "data");
-fs.mkdirSync(DATA_DIR, { recursive: true });
+function openDatabase() {
+	ensureStorage();
+	const db = new Database(dbPath);
+	try {
+		db.pragma("journal_mode = WAL");
+		db.pragma("foreign_keys = ON");
+		runMigrations(db);
+		return db;
+	} catch (err) {
+		db.close();
+		throw err;
+	}
+}
 
-// full path to the SQLite file
-const DB_PATH = path.join(DATA_DIR, "gittracker.db");
+function openReader(file = dbPath) {
+	return new Database(file, { readonly: true, fileMustExist: true });
+}
 
-// open (or create) the database file
-const db = new Database(DB_PATH);
-
-// sensible SQLite pragmas
-db.pragma("journal_mode = WAL"); // better concurrent reads
-db.pragma("foreign_keys = ON"); // enforce FK constraints
-
-module.exports = db;
+module.exports = { Database, openDatabase, openReader };

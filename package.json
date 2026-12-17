@@ -1,16 +1,17 @@
 {
 	"name": "git-tracker-v2",
-	"version": "1.0.0",
-	"main": "index.js",
+	"version": "2.1.0",
+	"main": "tracker/entry.js",
 	"scripts": {
 		"test": "echo \"Error: no test specified\" && exit 1",
 		"migrate": "node tracker/db/migrate.js",
-		"start": "npx electron ./tracker/electron/main.js"
+		"start": "npx electron ./tracker/electron/main.js",
+		"dist:win": "npm --prefix packaging run dist:win"
 	},
 	"keywords": [],
-	"author": "",
+	"author": "Moditha Piyumal",
 	"license": "ISC",
-	"description": "",
+	"description": "Track local Git activity and review daily progress.",
 	"dependencies": {
 		"better-sqlite3": "^12.4.1",
 		"chart.js": "^4.4.1",
@@ -20,5 +21,6 @@
 		"electron": "^38.3.0",
 		"electron-rebuild": "^3.2.9",
 		"minimist": "^1.2.8"
-	}
+	},
+	"productName": "Git Tracker"
 }

@@ -1,0 +1,37 @@
+.chart-ranges {
+    display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+}
+.chart-ranges button {
+    padding: 6px clamp(7px, 1.35vw, 20px); border-radius: 7px;
+    color: #d2d4dc; font-size: 13px; font-weight: 500;
+}
+.chart-ranges button:hover { background: #35363b; }
+.chart-ranges button[aria-pressed=true] { color: #132a21; background: var(--mint); font-weight: 600; }
+.chart-series {
+    display: flex; flex-wrap: wrap; gap: 3px clamp(12px, 2.5vw, 40px);
+    margin-top: clamp(6px, 1.6vh, 18px);
+}
+.chart-series label {
+    display: flex; align-items: center; gap: 7px; min-height: 28px;
+    color: var(--muted); font-size: 13px; cursor: pointer;
+}
+.chart-series label:has(:checked), .chart-series label:hover { color: #f4f4f5; }
+.chart-series input {
+    appearance: none; margin: 0; padding: 3px; width: 34px; height: 19px;
+    background: #484b53; border-radius: 20px; cursor: pointer;
+}
+.chart-series input::before {
+    content: ""; display: block; width: 13px; height: 13px; border-radius: 50%; background: #c1c4cd;
+}
+.chart-series input:checked { background: color-mix(in srgb, var(--line) 23%, #303137); }
+.chart-series input:checked::before { transform: translateX(15px); background: var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+    .chart-series input::before { transition: transform .16s ease, background .16s; }
+    .chart-series input, .chart-ranges button { transition: background .16s, color .16s; }
+}
+@media (max-width: 790px) {
+    .chart-series { column-gap: 12px; }
+    .chart-series label, .chart-ranges button { font-size: 12px; }
+    .chart-ranges button { padding: 5px 7px; }
+}

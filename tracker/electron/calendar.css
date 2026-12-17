@@ -1,0 +1,121 @@
+/* The calendar shares the dashboard's scroll surface and reserved footer. */
+#calendar {
+    grid-template-rows: auto minmax(236px, 1fr);
+    padding-block: clamp(9px, 1.8vh, 24px) 8px;
+    gap: clamp(7px, 1.3vh, 16px);
+}
+.calendar-tools { background: var(--bg); z-index: 2; }
+#calendar .heading { justify-content: start; gap: 18px; }
+.calendar-year, .calendar-info, .heat-key { display: flex; align-items: center; }
+.calendar-year { border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+.calendar-year button { width: 30px; height: 30px; font-size: 21px; line-height: 1; border-radius: 7px; }
+.calendar-year button:enabled:hover { background: #424248; }
+.calendar-year button:disabled { opacity: .3; }
+#calendarYear { font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; font-weight: 600; }
+.repo-search { position: relative; width: clamp(212px, 25vw, 350px); margin-left: auto; }
+.repo-search svg { position: absolute; left: 11px; top: calc(50% - 8px); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.repo-search::after {
+    content: ""; position: absolute; right: 14px; top: calc(50% - 5px);
+    width: 6px; height: 6px; transform: rotate(45deg); pointer-events: none;
+    border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+}
+#calendarRepo {
+    width: 100%; border: 1px solid #49494f; border-radius: 9px; background: #232327; color: inherit;
+    font: inherit; padding: 7px 30px 7px 34px; text-overflow: ellipsis;
+}
+#calendarRepo::placeholder { color: #dedee2; }
+#calendarOptions {
+    position: absolute; top: calc(100% + 4px); right: 0; width: min(340px, 80vw);
+    padding: 5px; background: #27272c; border: 1px solid #49494f; border-radius: 9px;
+    box-shadow: 0 8px 24px #0008; max-height: min(234px, 35vh); overflow-y: auto;
+    scrollbar-width: thin; overscroll-behavior: contain;
+}
+#calendarOptions [role=option] { padding: 7px 9px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere; }
+#calendarOptions [role=option]:hover, #calendarOptions [aria-selected=true] { background: #424249; }
+#calendarOptions small { display: block; color: #cacacf; word-break: break-all; }
+.calendar-info {
+    justify-content: space-between; flex-wrap: wrap; gap: 3px 10px;
+    margin-top: 8px; padding-block: 6px; border-block: 1px solid var(--border);
+}
+#calendarReadout { font-size: 13px; color: #f6e6ca; font-variant-numeric: tabular-nums; }
+.heat-key { font-size: 12px; gap: 4px; color: #cbcad1; }
+.heat-key span { margin-left: 9px; }
+.heat-key i { width: 13px; height: 13px; border-radius: 3px; }
+#calendar [data-level="0"] { background: #3c3b40; }
+#calendar [data-level="1"] { background: #912d38; }
+#calendar [data-level="2"] { background: #da4033; }
+#calendar [data-level="3"] { background: #f87725; }
+#calendar [data-level="4"] { background: #ffad2a; }
+#calendar [data-level="5"] { background: #ffe36d; }
+#calendar .untracked { background: repeating-linear-gradient(135deg,#202125 0 3px,#3c3c43 3px 4.5px); }
+#calendar .future { background: #222327; box-shadow: inset 0 0 0 1px #303137; }
+#months {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: clamp(6px, 1.5vh, 20px) 3vw; width: 100%; max-width: 1300px; justify-self: center;
+}
+.month {
+    width: 100%; max-width: clamp(152px, 23vh, 265px); justify-self: center;
+    display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3px;
+}
+.month h3 { font-size: 14px; line-height: 1.15; text-align: left; }
+.days {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: 13px repeat(6, minmax(0, 1fr)); gap: 3px;
+}
+.days span { text-align: center; color: #adaeb7; font-size: 11px; line-height: 13px; }
+.day { border-radius: 3px; position: relative; scroll-margin-block: 10px; }
+#calendar .day:is(:hover, .picked) {
+    outline: 1.5px solid #fff; outline-offset: 1px; box-shadow: 0 0 9px #ffb33399; z-index: 1;
+}
+#calendar .day:focus-visible { outline: 2px solid #fff2a8; }
+@media (prefers-reduced-motion: no-preference) {
+    .day.picked::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit;
+        box-shadow: 0 0 12px 2px #ffba47; opacity: 0; animation: heat-glow .65s ease-out;
+    }
+}
+@keyframes heat-glow { from { opacity: .9; } to { opacity: 0; } }
+@media (max-height: 690px) {
+    #calendar { gap: 6px; padding-block: 6px; }
+    #calendarRepo { padding-block: 5px; }
+    .calendar-info { margin-top: 5px; padding-block: 3px; }
+    .month { gap: 2px; }
+    .month h3 { font-size: 12px; }
+    .days { gap: 2px; grid-template-rows: 11px repeat(6, minmax(0, 1fr)); }
+    .days span { line-height: 11px; font-size: 10px; }
+    .day { border-radius: 2px; }
+    #months { row-gap: 6px; }
+}
+@media (max-width: 719px), (max-height: 560px) {
+    #calendar { grid-template-rows: auto auto; }
+    .calendar-tools { position: sticky; top: 0; padding-block: 4px; }
+    .day { scroll-margin-top: 100px; }
+    #months { grid-template-rows: repeat(3, minmax(112px, 1fr)); row-gap: 13px; }
+}
+@media (max-width: 719px) {
+    #calendar .heading { gap: 6px; flex-wrap: wrap; }
+    #months { grid-template-columns: repeat(3, minmax(0,1fr)); grid-template-rows: repeat(4, minmax(117px, 1fr)); }
+}
+@media (max-width: 569px) {
+    .calendar-year { margin-left: auto; }
+    .repo-search { width: 100%; }
+    #calendarOptions { width: 100%; max-height: 116px; }
+    .heat-key { gap: 3px; font-size: 11px; }
+    .heat-key i { width: 10px; height: 10px; }
+    .heat-key span { margin-left: 3px; }
+    .day { scroll-margin-top: 142px; }
+    #months { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-rows: repeat(6, minmax(120px, 1fr)); }
+}
+
+/* On the shortest screens let the controls scroll away, leaving the date
+   readout visible and enough vertical space for a complete month. */
+@media (max-height: 500px) {
+    .calendar-tools { position: sticky; top: -40px; padding-top: 0; }
+    #calendar .heading { position: relative; z-index: 1; }
+    .calendar-info { background: var(--bg); }
+    .day { scroll-margin-top: 38px; }
+    #calendarOptions { max-height: 100px; }
+}
+@media (max-height: 500px) and (max-width: 569px) {
+    .calendar-tools { top: -74px; }
+}

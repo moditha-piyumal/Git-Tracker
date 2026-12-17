@@ -2,8 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 
-// 1️⃣ Determine where logs should live
-const logDir = path.join(__dirname, "..", "data", "logs");
+const { logDir } = require("../storage");
 fs.mkdirSync(logDir, { recursive: true }); // create folder if missing
 
 // 2️⃣ Helper: format current timestamp (e.g. 2025-10-20 23:05:12)

@@ -1,0 +1,168 @@
+/* Compact strip, full gallery and non-blocking unlock announcement. */
+.shield { stroke: none; display: block; width: 100%; height: auto; overflow: visible; }
+.medal .shield { transform: scale(1.1); }
+.medal.locked .shield, .medal-tile.locked .shield { filter: grayscale(1); opacity: .57; }
+.medal.next .shield, .medal-tile.next .shield {
+    opacity: .8; filter: grayscale(1) sepia(.65) drop-shadow(0 0 3px #ffa54950);
+}
+.medal.next::before {
+    content: ""; position: absolute; left: calc(50% - 2px); bottom: -3px;
+    width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+}
+.medal:hover .shield, .medal:focus-visible .shield { opacity: 1; }
+#gallery, #unlock {
+    color: #faf9f7; border: 1px solid #46454d; border-radius: 18px;
+    padding: 0; box-shadow: 0 20px 70px #0009; background-color: #151518;
+}
+#gallery {
+    width: min(680px, 94vw); max-height: 94vh; max-width: 94vw; overflow: auto;
+    scrollbar-width: thin; overscroll-behavior: contain; margin: auto;
+}
+#gallery::backdrop { background: #08090dd6; }
+.medal-stage {
+    display: flex; align-items: center; justify-content: center; gap: 5%;
+    background: radial-gradient(ellipse at 26% 52%, color-mix(in srgb, var(--gem) 26%, transparent), transparent 51%),
+        linear-gradient(120deg, #1a191c, #18181c);
+    position: relative; isolation: isolate; overflow: hidden;
+}
+#gallery .medal-stage { padding: 9px 5%; border-bottom: 1px solid #38383d; }
+.medal-holder { position: relative; width: 42%; max-width: 241px; aspect-ratio: 1; flex: none; container-type: inline-size; }
+.medal-holder::before, .medal-wave { content: ""; position: absolute; inset: 5%; border-radius: 50%; }
+.medal-holder::before { border: 1px dashed color-mix(in srgb, var(--gem) 32%, transparent); }
+.medal-wave { opacity: 0; inset: 10%; border: 1px solid var(--gem); }
+.medal-hero { position: relative; width: 100%; filter: drop-shadow(0 8px 10px #0008); }
+.medal-details { width: 51%; padding: 20px 0; z-index: 1; }
+.medal-kicker { color: var(--gem); font-size: 11px; letter-spacing: 2px; font-weight: 650; text-transform: uppercase; }
+.medal-stage h2 { font-size: clamp(22px, 3.3vw, 30px); letter-spacing: -.7px; line-height: 1.1; margin: 9px 0; }
+.medal-lines { color: #d7d5d9; font-variant-numeric: tabular-nums; }
+#medalState { margin-top: 4px; color: var(--gem); font-size: 13px; }
+.close-medal {
+    position: absolute; right: 9px; top: 9px; width: 30px; height: 30px;
+    font: 22px/1 "Segoe UI"; color: #c6c6ce; border-radius: 50%; z-index: 2;
+}
+.close-medal:hover, #replayMedal:hover { color: white; background: #ffffff18; }
+#replayMedal {
+    display: inline-flex; align-items: center; gap: 7px; font-weight: 550; font-size: 13px;
+    border: 1px solid #ffffff40; background: #ffffff0a; border-radius: 22px;
+    margin-top: 16px; padding: 8px 16px;
+}
+#replayMedal svg { width: 15px; height: 15px; }
+#medalGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 13px; gap: 6px; }
+.medal-tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 11px; border: 1px solid transparent; padding: 2px 0 8px; position: relative;
+    font-size: 12px; font-weight: 600; color: #c4c1c7; letter-spacing: .3px;
+}
+.medal-tile .shield { max-width: min(102px, 14vh); }
+.medal-tile:hover { background: #ffffff09; }
+.medal-tile[aria-pressed=true] {
+    background: color-mix(in srgb, var(--gem) 10%, #141417); color: var(--gem);
+    border-color: color-mix(in srgb, var(--gem) 62%, #202024);
+}
+.medal-tile:not(.earned)::before {
+    content: ""; position: absolute; right: 8px; top: 8px; z-index: 1; width: 5px; height: 6px;
+    border: 1.5px solid currentColor; border-radius: 4px 4px 0 0;
+}
+.medal-tile:not(.earned)::after {
+    content: ""; position: absolute; right: 6px; top: 13px; width: 11px; height: 7px;
+    border-radius: 2px; background: currentColor;
+}
+.medal-tile.next { color: var(--accent); }
+#unlock {
+    position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 8;
+    width: min(490px, 92vw); gap: 4%; justify-content: start; padding: 14px 32px 14px 12px;
+    border-color: color-mix(in srgb, var(--gem) 52%, #343234);
+}
+#unlock .medal-holder { width: 38%; }
+#unlock h2 { font-size: 23px; margin-block: 6px; }
+#unlock .medal-kicker { letter-spacing: 1.4px; }
+#unlock .medal-lines { font-size: 13px; }
+.view-medal { margin-top: 11px; font-weight: 600; font-size: 13px; color: var(--gem); border-radius: 4px; }
+.view-medal:hover { text-decoration: underline; }
+
+@media (max-height: 590px), (max-width: 560px) {
+    #gallery .medal-holder { max-width: 31vh; }
+    #gallery .medal-stage { padding-block: 5px; }
+    .medal-details { padding: 6px 0; }
+    .medal-stage h2 { margin: 4px 0; font-size: 21px; }
+    .medal-lines { font-size: 12px; }
+    #replayMedal { margin-top: 8px; padding: 5px 12px; }
+    #medalGrid { padding: 6px; gap: 3px; }
+    .medal-tile { padding-bottom: 4px; }
+    .medal-tile .shield { max-width: min(68px, 13vh); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .medal-tile .shield, .medal .shield { transition: translate .18s ease; }
+    .medal-tile:hover .shield, .medal:is(:hover, :focus-visible) .shield { translate: 0 -2px; }
+    .medal-hero { animation: medal-arrive .85s cubic-bezier(.2,.65,.32,1) both; }
+    .medal-wave { animation: medal-wave .8s .2s ease-out both; }
+    .medal-hero .medal-glint { animation: medal-glint .83s .52s ease-in-out both; }
+    .medal-holder i { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; }
+    .medal-holder i::before {
+        content: ""; display: block; width: 4px; height: 4px; background: var(--gem);
+        opacity: 0; box-shadow: 0 0 9px var(--gem); animation: medal-rays .95s var(--delay) ease-out both;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #replayMedal { display: none; }
+}
+@keyframes medal-arrive {
+    0% { opacity: 0; transform: translateY(14%) scale(.55) rotate(-11deg); filter: brightness(.55); }
+    40% { opacity: 1; transform: translateY(-2%) scale(1.09) rotate(2deg); filter: brightness(1.45); }
+    70% { transform: scale(.98); }
+    100% { transform: scale(1); }
+}
+@keyframes medal-rays {
+    0% { opacity: 0; transform: translateX(11cqw) scale(.2); }
+    28% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(var(--distance)) rotate(135deg) scale(.3); }
+}
+@keyframes medal-wave {
+    0% { opacity: .95; transform: scale(.57); }
+    100% { opacity: 0; transform: scale(1.65); }
+}
+@keyframes medal-glint {
+    0% { opacity: 0; transform: translateX(-110px); }
+    30% { opacity: .7; }
+    100% { opacity: 0; transform: translateX(117px); }
+}
+
+/* Keep chart hit targets independent of the number of dates in the series. */
+#netTotal { font-weight: 600; font-variant-numeric: tabular-nums; color: #84deef; margin-left: 5px; }
+#netMarkers { position: absolute; inset: 0; pointer-events: none; }
+#netMarkers .net-link {
+    position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: var(--gem);
+    stroke-linecap: round; stroke-width: 1.3;
+}
+.net-link path { opacity: .68; }
+.net-link .shared { stroke: #9ca8b7; opacity: 1; }
+.net-link circle { fill: var(--gem); stroke: #13151b; stroke-width: 1.5; }
+.net-medal {
+    pointer-events: auto; position: absolute; z-index: 2; border-radius: 9px; display: grid; justify-items: center;
+    align-content: center; color: var(--gem); line-height: 14px; font-size: 11px; font-weight: 600;
+    background: #1e2026; border: 1px solid color-mix(in srgb, var(--gem) 30%, #292a31);
+    font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px #0004;
+}
+.net-medal .shield { width: var(--icon); height: var(--icon); }
+.net-medal:is(:hover,:focus-visible) {
+    border-color: var(--gem); background: #2c2d34; box-shadow: 0 0 10px color-mix(in srgb, var(--gem) 30%, transparent);
+}
+.net-pin:has(.net-medal:is(:hover,:focus-visible)) .net-link { z-index: 1; }
+.net-pin:has(.net-medal:is(:hover,:focus-visible)) .net-link path { stroke: var(--gem); opacity: 1; stroke-width: 2.5; }
+.net-pin:has(.net-medal:is(:hover,:focus-visible)) .net-link circle { r: 6; stroke: #fff; }
+#netInfo { font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) {
+    #netInfo { min-height: 2.8em; font-size: 12px; }
+    #net .heading span { text-align: right; font-size: 12px; }
+}
+
+@media (max-height: 475px) {
+    #net { padding-block: 3px; gap: 3px; grid-template-rows: auto minmax(122px, 1fr) auto; }
+    #netInfo { min-height: 1.4em; font-size: 12px; }
+    #net .heading h2 { font-size: 17px; }
+}
+
+.band .net-link path { opacity: .28; }
+#netMarkers:has(.net-medal:is(:hover,:focus-visible)) .net-pin:not(:has(.net-medal:is(:hover,:focus-visible))) .net-link {
+    opacity: .25;
+}

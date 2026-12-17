@@ -1,5 +1,8 @@
 // tracker/db/smoke.js
-const db = require("./index"); // Connect to your database (gittracker.db)
+const { Database } = require("./index");
+const { runMigrations } = require("./migrate");
+const db = new Database(":memory:");
+runMigrations(db);
 
 // ----------------------------
 // STEP 1 — Insert a dummy repo
@@ -49,4 +52,5 @@ putTotals.run("2025-10-19", 100, 30, 130, 2);
 // ----------------------------
 // STEP 4 — All good!
 // ----------------------------
-console.log("🌱 Dummy data written successfully.");
+db.close();
+console.log("In-memory smoke test passed.");

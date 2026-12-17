@@ -1,408 +1,245 @@
 const { ipcRenderer } = require("electron");
 require("../modules/signatureBanner");
-const fs = require("fs");
-const path = require("path");
+const Chart = require("chart.js/auto");
+const zoomPlugin = require("chartjs-plugin-zoom");
+const { badgesPath } = require("../../storage");
 
-// 🏅 Cumulative Net LOC badge milestones
-const BADGES = [
-	{
-		threshold: 1000,
-		name: "Promising Novice",
-		emoji: "🌱",
-		desc: "Reached 1,000 net lines",
-	},
-	{
-		threshold: 2000,
-		name: "Resolute Builder",
-		emoji: "🔧",
-		desc: "Reached 2,000 net lines",
-	},
-	{
-		threshold: 5000,
-		name: "Foundation Builder",
-		emoji: "🧱",
-		desc: "Reached 5,000 net lines",
-	},
-	{
-		threshold: 10000,
-		name: "Momentum Maker",
-		emoji: "🚀",
-		desc: "Reached 10,000 net lines",
-	},
-	{
-		threshold: 20000,
-		name: "Architect of Flow",
-		emoji: "⚙️",
-		desc: "Reached 20,000 net lines",
-	},
-	{
-		threshold: 50000,
-		name: "The Furnace of Skill",
-		emoji: "🔥",
-		desc: "Reached 50,000 net lines",
-	},
-	{
-		threshold: 70000,
-		name: "Voyager of Vision",
-		emoji: "🌌",
-		desc: "Reached 70,000 net lines",
-	},
-	{
-		threshold: 90000,
-		name: "The Artisan Coder",
-		emoji: "🧠",
-		desc: "Reached 90,000 net lines",
-	},
-	{
-		threshold: 100000,
-		name: "Grandmaster of Code",
-		emoji: "🏆",
-		desc: "Reached 100,000 net lines",
-	},
-	{
-		threshold: 150000,
-		name: "Forever Fighter",
-		emoji: "⚔️",
-		desc: "Reached 150,000 net lines",
-	},
-	{
-		threshold: 200000,
-		name: "The Eternal Builder",
-		emoji: "💀",
-		desc: "Reached 200,000 net lines",
-	},
-];
+const { shieldSVG } = require("../modules/medalArt");
 
-// Local persistence for unlocked badges
-const DATA_DIR = path.join(__dirname, "..", "data");
-const BADGES_FILE = path.join(DATA_DIR, "unlocked_badges.json");
-
-// Register zoom plugin (CDN exposes window.ChartZoom)
-Chart.register(window.ChartZoom);
-
-// Electron sometimes prefers mouse events for pan — set before chart creation
-Chart.defaults.plugins.zoom.pan.events = ["mousedown", "mousemove", "mouseup"];
-// -------------------------------------
-function ensureDataDir() {
-	try {
-		fs.mkdirSync(DATA_DIR, { recursive: true });
-	} catch {}
-}
-
-function loadUnlockedBadges() {
-	try {
-		if (fs.existsSync(BADGES_FILE)) {
-			const raw = fs.readFileSync(BADGES_FILE, "utf8");
-			const arr = JSON.parse(raw);
-			return Array.isArray(arr) ? arr : [];
-		}
-	} catch {}
-	return [];
-}
-
-function saveUnlockedBadges(list) {
-	try {
-		ensureDataDir();
-		fs.writeFileSync(BADGES_FILE, JSON.stringify(list, null, 2), "utf8");
-	} catch (e) {
-		console.error("[badges] Failed to save unlocked badges:", e);
-	}
-}
-
-// net per day = max(0, added - removed); total = sum of daily net
-function computeTotalNetLines(rows) {
-	let total = 0;
-	for (const r of rows) {
-		const added = Number(r.added) || 0;
-		const removed = Number(r.removed) || 0;
-		const net = Math.max(0, added - removed);
-		total += net;
-	}
-	return total;
-}
-
-// Given total net LOC, return the badge names that should be unlocked
-function computeBadgeUnlocks(totalNet, alreadyUnlockedNames) {
-	const unlocked = new Set(alreadyUnlockedNames || []);
-	for (const b of BADGES) {
-		if (totalNet >= b.threshold) unlocked.add(b.name);
-	}
-	return Array.from(unlocked);
-}
-
-function renderBadges(unlockedNames, totalNet) {
+function renderBadges(awards, totalNet) {
 	const wrap = document.getElementById("achievementBadges");
 	const empty = document.getElementById("achievementBadgesEmpty");
-	if (!wrap) return;
-
-	// Clear previous
-	wrap.innerHTML = "";
-
-	// Map names → full badge objects (in threshold order)
-	const unlocked = BADGES.filter((b) => unlockedNames.includes(b.name));
-
-	if (!unlocked.length) {
-		if (empty) empty.style.display = "block";
-		return;
+	const unlocked = new Map(awards.map(a => [a.name, a]));
+	// Old backups contain a separate array of names without achievement dates.
+	// Preserve those awards and never invent dates or write from the renderer.
+	if (!process.env.GIT_TRACKER_DB_PATH) {
+		try {
+			const legacy = JSON.parse(require("node:fs").readFileSync(badgesPath, "utf8"));
+			for (const name of legacy) if (!unlocked.has(name)) unlocked.set(name, null);
+		} catch (error) {
+			console.warn("Cannot load earlier badges", error.message);
+		}
 	}
-	if (empty) empty.style.display = "none";
-
-	// Optional header-like badge showing current total
-	const totalBadge = document.createElement("div");
-	totalBadge.className = "badge";
-	totalBadge.innerHTML = `<span class="emoji">📈</span><span class="name">Total Net</span><span class="desc"> ${totalNet.toLocaleString()} lines</span>`;
-	wrap.appendChild(totalBadge);
-
-	// Add each unlocked badge pill
-	for (const b of unlocked) {
+	wrap.replaceChildren();
+	empty.hidden = unlocked.size > 0;
+	function badge(text, title, threshold) {
 		const el = document.createElement("div");
 		el.className = "badge";
-		el.title = `${b.desc}`;
-		el.innerHTML = `<span class="emoji">${b.emoji}</span><span class="name">${b.name}</span>`;
+		if (threshold) el.innerHTML = shieldSVG(threshold);
+		el.append(text);
+		el.title = title;
 		wrap.appendChild(el);
 	}
+	badge("Total Net " + totalNet.toLocaleString() + " lines", "Lifetime additions minus deletions");
+	for (const [name, award] of unlocked) {
+		badge(name, award ? award.threshold.toLocaleString() + " net lines on " + award.date : "Previously earned", award?.threshold);
+	}
+}
+
+const { DAY, dayNumber, selectPeriod, visibleSeries } = require("./historySeries");
+const get = id => document.getElementById(id);
+const canvas = get("historyChart");
+const notice = get("historyNotice");
+const details = get("dayDetails");
+const cursor = get("cursorLine");
+const ranges = get("historyRanges");
+const reset = get("resetZoomBtn");
+const lines = [
+	{ key: "added", color: "#5cca78" },
+	{ key: "removed", color: "#ff6868" },
+	{ key: "edits", color: "#19c8dd" },
+];
+for (const line of lines) {
+	line.input = document.querySelector('#historySeries input[value="' + line.key + '"]');
+	line.input.style.setProperty("--line", line.color);
+	line.label = line.input.labels[0].textContent;
+}
+
+const format = options => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+const dateFormat = format({ day: "numeric", month: "short", year: "numeric" });
+const monthFormat = format({ month: "short", year: "numeric" });
+const yearFormat = format({ year: "numeric" });
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+
+function dateTicks(scale) {
+	const first = Math.ceil(scale.min), last = Math.floor(scale.max);
+	const span = last - first;
+	const annual = span >= 365 * 3;
+	const slots = Math.max(2, Math.floor((scale.chart.width - 60) / (annual ? 70 : span > 110 ? 92 : 115)));
+	const ticks = [];
+	if (span > 110) {
+		const start = new Date(first * DAY);
+		const month = start.getUTCFullYear() * 12 + start.getUTCMonth();
+		const step = [1, 2, 3, 6, 12, 24, 36, 60, 120].find(n =>
+			(!annual || n >= 12) && n >= span / 30.44 / slots) || Math.ceil(span / 365 / slots) * 12;
+		for (let m = Math.ceil(month / step) * step; ; m += step) {
+			const value = Date.UTC(Math.floor(m / 12), m % 12, 1) / DAY;
+			if (value > last) break;
+			if (value >= first) ticks.push({ value });
+		}
+	} else {
+		const intervals = Math.min(slots - 1, span);
+		for (let i = 0; i <= intervals; i++) ticks.push({ value: first + Math.round(i * span / (intervals || 1)) });
+	}
+	scale.ticks = ticks;
+}
+
+function hideDetails() {
+	cursor.hidden = details.hidden = true;
+}
+
+function showDay(chart, byDay, event) {
+	const { left, right, top, bottom } = chart.chartArea;
+	const { offsetX: x, offsetY: y } = event;
+	if (event.buttons || x < left || x > right || y < top || y > bottom) return hideDetails();
+	const scale = chart.scales.x;
+	// A zoomed viewport can start and end partway through a day.
+	const day = Math.max(Math.ceil(scale.min), Math.min(Math.floor(scale.max), Math.round(scale.getValueForPixel(x))));
+	const row = byDay.get(day);
+	const heading = document.createElement("strong");
+	heading.textContent = dateFormat.format(day * DAY);
+	details.replaceChildren(heading);
+	if (row?.edits == null) {
+		const message = document.createElement("div");
+		message.textContent = "Untracked";
+		details.append(message);
+	} else {
+		for (const { key, color, input, label } of lines) {
+			if (!input.checked) continue;
+			const entry = document.createElement("div");
+			const amount = document.createElement("strong");
+			amount.style.color = color;
+			amount.textContent = row[key].toLocaleString();
+			entry.append(label, amount);
+			details.append(entry);
+		}
+	}
+	cursor.hidden = details.hidden = false;
+	const pixel = Math.max(left, Math.min(right, chart.scales.x.getPixelForValue(day)));
+	cursor.style.left = pixel + "px";
+	cursor.style.top = top + "px";
+	cursor.style.height = bottom - top + "px";
+	details.style.left = (pixel + details.offsetWidth + 14 > right ? pixel - details.offsetWidth - 12 : pixel + 12) + "px";
+	details.style.top = Math.max(top, Math.min(y + 8, bottom - details.offsetHeight)) + "px";
+}
+
+function initHistory({ rows, today, awards, totalNet }) {
+	renderBadges(awards, totalNet);
+	const source = rows.map(row => ({ ...row, day: dayNumber(row.date) }));
+	const byDay = new Map(source.map(r => [r.day, r]));
+	let selected = ranges.querySelector('[aria-pressed="true"]');
+	let chart, period;
+	function drawRange() {
+		hideDetails();
+		chart?.destroy();
+		chart = null;
+		period = selectPeriod(source, today, selected.dataset.range);
+		const { min, max } = period;
+		if (!period.rows.length) {
+			get("historyDates").textContent = source.length ? dateFormat.formatRange(min * DAY, max * DAY) : "";
+			notice.textContent = source.length ? "No days recorded in this range." : "No tracking history yet.";
+			notice.hidden = false;
+			canvas.style.visibility = "hidden";
+			get("density").textContent = "";
+			get("zoomIn").disabled = get("zoomOut").disabled = reset.disabled = true;
+			return;
+		}
+
+		function updateView(c) {
+			hideDetails();
+			const { min: left, max: right } = c.options.scales.x;
+			const keys = lines.filter(line => line.input.checked).map(line => line.key);
+			const { points, simplified } = visibleSeries(period.rows, left, right, c.width, keys);
+			const zoomed = left > min || right < max;
+			const disabled = keys.length === 0;
+			get("historyDates").textContent = dateFormat.formatRange(Math.ceil(left) * DAY, Math.floor(right) * DAY);
+			get("density").textContent = disabled ? "" : simplified ? "Overview \u00b7 Zoom in for daily detail" : "Daily detail";
+			get("zoomOut").disabled = reset.disabled = !zoomed;
+			get("zoomIn").disabled = disabled || right - left <= 1;
+			notice.hidden = !disabled;
+			notice.textContent = disabled ? "Turn on a line above to see it here." : "";
+			canvas.style.visibility = disabled ? "hidden" : "visible";
+			lines.forEach(({ key, input }, i) => {
+				c.data.datasets[i].data = points.map(row => ({ x: row.day, y: row[key] }));
+				c.setDatasetVisibility(i, input.checked);
+			});
+		}
+
+		chart = new Chart(canvas, {
+			type: "line",
+			data: {
+				datasets: lines.map(({ label, color, key }) => ({
+					label, borderColor: color, backgroundColor: color, data: [],
+					borderWidth: key === "edits" ? 2 : 1.6, spanGaps: false,
+					cubicInterpolationMode: "monotone",
+					pointRadius: ({ dataset, dataIndex: i }) =>
+						dataset.data[i - 1]?.y == null && dataset.data[i + 1]?.y == null ? 3 : 0,
+					pointHoverRadius: 0,
+				})),
+			},
+			plugins: [{ id: "historyView", beforeUpdate: updateView }],
+			options: {
+				responsive: true, maintainAspectRatio: false, parsing: false, animation: false,
+				layout: { padding: { top: 8, right: 8 } },
+				scales: {
+					x: {
+						type: "linear", min, max, afterBuildTicks: dateTicks,
+						ticks: {
+							color: "#bbb", maxRotation: 0, autoSkip: false,
+							callback(day) {
+								const span = Math.floor(this.max) - Math.ceil(this.min);
+								return (span >= 365 * 3 ? yearFormat : span > 110 ? monthFormat : dateFormat).format(day * DAY);
+							},
+						},
+						grid: { color: "#ffffff0d" },
+					},
+					y: {
+						min: 0, grid: { color: "#ffffff12" },
+						ticks: { color: "#bbb", precision: 0, maxTicksLimit: 8, callback: n => compact.format(n) },
+					},
+				},
+				plugins: {
+					legend: { display: false }, tooltip: { enabled: false },
+					zoom: {
+						limits: { x: { min, max, minRange: 1 } },
+						pan: { enabled: true, mode: "x" },
+						zoom: { mode: "x", wheel: { enabled: true }, pinch: { enabled: true } },
+					},
+				},
+			},
+		});
+	}
+
+	ranges.onclick = event => {
+		const button = event.target.closest("button");
+		if (!button || button === selected) return;
+		selected.setAttribute("aria-pressed", "false");
+		selected = button;
+		selected.setAttribute("aria-pressed", "true");
+		drawRange();
+	};
+	canvas.onmousemove = event => { if (chart) showDay(chart, byDay, event); };
+	canvas.onmouseleave = canvas.onmousedown = hideDetails;
+	get("historySeries").onchange = () => chart?.update("none");
+	get("zoomIn").onclick = () => chart?.zoom({ x: 1.3 });
+	get("zoomOut").onclick = () => chart?.zoom({ x: .6 });
+	reset.onclick = () => chart?.resetZoom("none");
+	drawRange();
 }
 
 async function loadHistory() {
-	// 1) Fetch full series
-	const res = await ipcRenderer.invoke("get-all-daily-edits");
-	if (!res.ok) {
-		document.body.insertAdjacentHTML(
-			"beforeend",
-			`<p style="color:red;">DB Error: ${res.message}</p>`
-		);
-		return;
+	get("closeBtn").onclick = () => window.close();
+	try {
+		const result = await ipcRenderer.invoke("get-all-daily-edits");
+		if (!result.ok) throw new Error(result.message);
+		Chart.register(zoomPlugin);
+		Chart.defaults.font.family = '"Segoe UI", sans-serif';
+		initHistory(result);
+	} catch (error) {
+		notice.hidden = false;
+		notice.textContent = "Could not load history. " + error.message;
+		console.error(error);
 	}
-	const rows = res.rows || [];
-	rows.forEach((r) => {
-		r.added = Number(r.added);
-		r.removed = Number(r.removed);
-		r.edits = Number(r.edits);
-	});
-
-	console.log("Sample DB rows:", rows.slice(0, 5));
-
-	if (!rows.length) {
-		document.body.insertAdjacentHTML(
-			"beforeend",
-			`<p style="color:orange;">No data found in daily_totals.</p>`
-		);
-		return;
-	}
-
-	// Keep original date strings for tooltips
-	const dates = rows.map((r) => r.date);
-
-	// Use linear X with explicit {x, y} points so pan/zoom works smoothly
-	const added = rows.map((r) => ({
-		x: new Date(r.date).getTime(),
-		y: r.added,
-	}));
-	const removed = rows.map((r) => ({
-		x: new Date(r.date).getTime(),
-		y: r.removed,
-	}));
-	const edits = rows.map((r) => ({
-		x: new Date(r.date).getTime(),
-		y: r.edits,
-	}));
-
-	console.log("First few edits points:", edits.slice(0, 10));
-
-	console.log("Sample dataset points:", edits.slice(0, 5));
-	// === Badges: compute & render ===
-	const totalNet = computeTotalNetLines(rows);
-	const prevUnlocked = loadUnlockedBadges(); // ["Promising Novice", ...] or []
-	const nowUnlocked = computeBadgeUnlocks(totalNet, prevUnlocked);
-
-	// Persist if new badges appeared
-	if (
-		nowUnlocked.length !== prevUnlocked.length ||
-		nowUnlocked.some((n) => !prevUnlocked.includes(n))
-	) {
-		saveUnlockedBadges(nowUnlocked);
-	}
-
-	// Render the strip
-	renderBadges(nowUnlocked, totalNet);
-
-	// Chart Y axis control function
-	function globalHistoricalMax() {
-		try {
-			// Load your existing daily_totals dataset
-			const dataPath = path.join(__dirname, "..", "data", "daily_totals.json");
-			if (!fs.existsSync(dataPath)) return 1000; // default base max
-
-			const raw = JSON.parse(fs.readFileSync(dataPath, "utf8"));
-			let maxEdits = 0;
-			for (const row of raw) {
-				const adds = Number(row.added) || 0;
-				const removes = Number(row.removed) || 0;
-				const total = adds + removes;
-				if (total > maxEdits) maxEdits = total;
-			}
-			// Add a 10% buffer for visibility
-			return Math.ceil(maxEdits * 1.1);
-		} catch (e) {
-			console.warn("Could not calculate historical max:", e);
-			return 1000;
-		}
-	}
-
-	const ctx = document.getElementById("historyChart").getContext("2d");
-
-	const chart = new Chart(ctx, {
-		type: "line",
-		data: {
-			// labels are optional when using {x,y} points; tooltips use parsed.x
-			datasets: [
-				{
-					label: "Lines Added",
-					data: added,
-					borderColor: "#4caf50",
-					borderWidth: 1.2,
-					tension: 0.25,
-					pointRadius: 0,
-					fill: false,
-				},
-				{
-					label: "Lines Removed",
-					data: removed,
-					borderColor: "#ef5350",
-					borderWidth: 1.2,
-					tension: 0.25,
-					pointRadius: 0,
-					fill: false,
-				},
-				{
-					label: "Total Edits",
-					data: edits,
-					borderColor: "#00bcd4",
-					borderWidth: 2,
-					tension: 0.25,
-					pointRadius: 0,
-					fill: false,
-				},
-			],
-		},
-		options: {
-			responsive: true,
-			maintainAspectRatio: false,
-			parsing: false, // we already provide {x,y}
-			scales: {
-				x: {
-					type: "time",
-					time: {
-						parser: "yyyy-MM-dd",
-						unit: "day",
-						tooltipFormat: "yyyy-MM-dd",
-						displayFormats: { day: "LL-dd" },
-					},
-					min: new Date(rows[0].date).getTime(),
-					max: new Date(rows[rows.length - 1].date).getTime(),
-					title: { display: true, text: "Date", color: "#ccc" },
-					ticks: { color: "#aaa", maxRotation: 0, autoSkip: true },
-					grid: { color: "rgba(251, 255, 255, 0.47)" },
-				},
-
-				y: {
-					title: { display: true, text: "Lines of Code", color: "#ccc" },
-					ticks: { color: "#aaa" },
-					beginAtZero: true,
-					grid: { color: "rgba(251, 255, 255, 0.47)" },
-					min: 0,
-					suggestedMax: globalHistoricalMax(), // ⬅ custom function
-				},
-			},
-			plugins: {
-				legend: { labels: { color: "#ddd", font: { size: 13 } } },
-				tooltip: {
-					enabled: true,
-					mode: "nearest", // show only one dataset point (closest to cursor)
-					intersect: false, // trigger even if not exactly on the line
-					backgroundColor: "#1b2b1d",
-					borderColor: "#0f0",
-					borderWidth: 1,
-					titleColor: "#fff",
-					bodyColor: "#aaffaa",
-					padding: 8,
-					callbacks: {
-						// Tooltip title: show the date from the x-axis
-						title: (items) => {
-							const x = Math.round(items[0].parsed.x);
-							return dates[x] ?? "";
-						},
-						// Tooltip body: show dataset label and value
-						label: (ctx) => {
-							return `${ctx.dataset.label}: ${ctx.formattedValue}`;
-						},
-					},
-				},
-
-				zoom: {
-					pan: {
-						enabled: true,
-						mode: "x", // horizontal pan
-					},
-					zoom: {
-						wheel: { enabled: true },
-						pinch: { enabled: true },
-						mode: "x", // horizontal zoom
-					},
-				},
-			},
-		},
-	});
-
-	// Manual horizontal pan (reliable in Electron) — keeps your preferred UX
-	let isDragging = false;
-	let lastX = 0;
-
-	chart.canvas.addEventListener("mousedown", (e) => {
-		isDragging = true;
-		lastX = e.offsetX;
-	});
-	chart.canvas.addEventListener("mouseup", () => {
-		isDragging = false;
-	});
-	chart.canvas.addEventListener("mouseleave", () => {
-		isDragging = false;
-	});
-
-	chart.canvas.addEventListener("mousemove", (e) => {
-		if (!isDragging) return;
-		const scale = chart.scales.x;
-		if (!scale) return;
-
-		const prevPixel = lastX;
-		const currPixel = e.offsetX;
-		lastX = currPixel;
-
-		// Convert pixel delta to domain units using scale mapping
-		const prevVal = scale.getValueForPixel(prevPixel);
-		const currVal = scale.getValueForPixel(currPixel);
-		const shift = currVal - prevVal; // positive when dragging right
-
-		// Move the visible window
-		const min = (scale.options.min ?? scale.min) - shift;
-		const max = (scale.options.max ?? scale.max) - shift;
-		scale.options.min = min;
-		scale.options.max = max;
-		chart.update("none");
-	});
-
-	// Reset Zoom: reset plugin AND our manual min/max window
-	document.getElementById("resetZoomBtn").addEventListener("click", () => {
-		chart.resetZoom();
-		chart.options.scales.x.min = undefined;
-		chart.options.scales.x.max = undefined;
-		chart.update();
-	});
-
-	// Close button
-	document
-		.getElementById("closeBtn")
-		.addEventListener("click", () => window.close());
 }
 
 window.addEventListener("DOMContentLoaded", loadHistory);
