@@ -1,115 +1,46 @@
-# 🧭 Git-Tracker v2
+# Git Tracker
 
-**Built by [Moditha Piyumal (Elpitiya Sworn Translator)]**, learning to code one project at a time.
+Git Tracker is a Windows desktop app that turns Git commits into a personal coding journal. It tracks commits and lines added or deleted across the repositories you choose, then shows your progress in a local dashboard. Version **2.1.0** uses Electron, Chart.js and SQLite.
 
----
+![Git Tracker dashboard showing daily edits and moving averages with sample data](screenshots/phase-16/edits.png)
 
-## 🌱 About This Project
+## What you can see
 
-Git-Tracker v2 is my first complete desktop app built with **Electron + Chart.js**.\
-I made it to keep track of my daily coding progress across different repositories.\
-It shows how many lines I add or remove each day, keeps a streak counter, and lets me visualize my long-term growth.
+- **Daily activity** shows total edits, commits, 7- and 30-day moving averages, current and longest streaks, and recent tracker runs.
+- **Cumulative net lines** shows additions minus deletions over time. Select an achievement marker to see when you earned it.
+- **Contribution calendar** shows total edits by day and has a searchable repository filter. [Preview the calendar](screenshots/phase-16/calendar.png)
+- **Repository contributions** compares the last 30 days with the last year. Select **Others** to see the repositories grouped into its slice. [Preview the comparison](screenshots/phase-16/repositories.png)
+- **Full History** lets you zoom and pan through 6 months, 1 year, 2 years or All Time. [Preview a zoomed view](screenshots/phase-14/zoom.png)
 
-This project is not meant to look “professional-enterprise.”\
-It’s my personal learning journey — how I’m training myself to become a real developer in the age of AI.
+The screenshots use sample data.
 
----
+## Set up tracking
 
-## ✨ What It Does
+1. Install Git for Windows and make sure `git --version` works in PowerShell.
+2. Run `Git-Tracker-Setup-2.1.0.exe` and open **Git Tracker** from the Start menu. If you have a source checkout, follow the build steps below to produce the installer.
+3. In **Settings → Tracking**, choose **Add folders**, select one or more project folders, then choose **Save & scan**.
+4. Choose **Run Tracker Now** to collect activity immediately. Use **Settings** to change the daily tracking time.
 
-- 🔄 Tracks lines added / removed across multiple Git repositories
-- 📊 Shows clear charts (daily edits, commits, repo shares, timelines)
-- 🧮 Calculates 7-day and 30-day moving averages
-- 🔔 Keeps streak stats to motivate consistency
-- 💀 Includes my own fixed signature banner at the bottom (my mark of creation)
-- 💾 Runs automatically once per day or on demand
+Tracking starts on the local calendar day you add a folder. Git Tracker counts committed changes from that date onward. Windows Task Scheduler runs it once per day at **11 PM local time** by default, with missed-start recovery. The dashboard can be closed, and the task uses your signed-in Windows session.
 
----
+## Back up and recover
 
-## 🪄 Screenshots
+Git Tracker stores its SQLite database under `%APPDATA%\Git Tracker` and runs without a Git Tracker account. Online backup is optional. In **Settings → Backup & recovery**, choose a private sync folder such as one managed by Google Drive for desktop. Turn on automatic backups or select **Back up now**. Git Tracker encrypts the backup before copying it into the folder, and the desktop sync client uploads it.
 
-| Dashboard                                                   | History Window                                                        |
-| ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| ![Dashboard](screenshots/Git-Tracker-Dashboard-Capture.JPG) | ![History Window](screenshots/Git-Tracker-History-Window-Capture.JPG) |
+Use **Export recovery key** and keep the `.gtkey` file in private offline storage, separate from the backups. To restore, choose **Restore backup** and select a `.gtbackup` file. A new PC needs the exported key from the original installation. [Backup and recovery details](PHASE_5_Report.md)
 
----
+## Build the Windows installer
 
-## ⚙️ How to Run
+On Windows x64 with Node.js 24 and npm, run these commands from the repository root.
 
-1. **Install Node.js** if you haven’t already.
+```powershell
+npm ci --prefix packaging --ignore-scripts
+npm run dist:win
+node packaging/verify.cjs
+```
 
-2. Clone or download this repository.
+The build writes `dist/Git-Tracker-Setup-2.1.0.exe`. The installer is unsigned, so Windows may show an unknown-publisher warning. The verifier checks the packaged files, native SQLite module and icon. [Release verification](PHASE_17_Report.md)
 
-3. In the project folder, open a terminal and run:
+## Credits
 
-   ```bash
-   npm install
-   npm start
-   ```
-
-4. The dashboard window should open automatically.
-
-5. Click **Run Tracker Now** to collect data immediately.
-
-_(If you’re not using Git yet, the included \***\*seed_demo_history.js\*\*** script can create sample demo data.)_
-
----
-
-## 🧉 How It Works (Short Version)
-
-- The app scans selected Git repositories on your computer.
-- It counts the lines changed each day.
-- Results are saved into a small local database.
-- The dashboard (built with Chart.js) displays progress over time.
-- A background scheduler runs the tracker automatically once per day.
-- A simple renderer-side logger quietly records any UI errors to help with debugging.
-
----
-
-## 🛠 Built With
-
-| Tool                          | Purpose                               |
-| ----------------------------- | ------------------------------------- |
-| **Electron**                  | Desktop framework for JavaScript apps |
-| **Node.js**                   | Handles filesystem & Git scanning     |
-| **Chart.js**                  | Visualizes coding progress            |
-| **SQLite + Prisma (Planned)** | Data storage layer                    |
-| **Tailwind CSS (Planned)**    | Future UI refinement                  |
-
----
-
-## 🔮 Planned Improvements
-
-- 🧺 Cleaner modular code structure
-- 💬 Better notifications / alerts
-- 📈 More detailed weekly analytics
-- 🧏 Improved charts for per-repository stats
-- 🔐 Optional user authentication (for future multi-user version)
-
----
-
-## 💻 Credits & Signature
-
-This software was made with patience and curiosity — line by line —\
-by **Moditha Piyumal**, also known as **Elpitiya Sworn Translator**,\
-a Freelance Developer from Sri Lanka. 💀🦨
-
-> “A dragon does not fear the storm — it becomes the storm.”
-
----
-
-## 📜 License
-
-This project is shared for learning purposes.\
-You are free to fork, explore, and improve it.\
-Please credit the original author if you share modified versions.
-
----
-
-## 🏁 Final Note
-
-This is my starting point — not perfection.\
-If you’re a beginner like me, I hope this inspires you to start something,\
-no matter how small it feels at first.
-
-Thank you for reading 💪
+Git Tracker is built by **Moditha Piyumal**, also known as **Elpitiya Sworn Translator**, a freelance developer from Sri Lanka. I started it to see my own coding progress and learn how to build a complete desktop app with Electron.
