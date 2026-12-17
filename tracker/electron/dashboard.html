@@ -16,264 +16,219 @@ and building tools that help me track consistency and growth.
 
 <head>
     <meta charset="UTF-8" />
-    <title>Git-Tracker v2 Dashboard</title>
-    <style>
-        body {
-            background: #1e1e1e;
-            color: #eee;
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-        }
-
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        #statusBanner {
-            font-size: 16px;
-            color: #8be9fd;
-        }
-
-        button {
-            background: #4caf50;
-            border: none;
-            padding: 8px 14px;
-            border-radius: 4px;
-            color: #fff;
-            cursor: pointer;
-        }
-
-        button:disabled {
-            background: #555;
-            cursor: not-allowed;
-        }
-
-        main {
-            margin-top: 30px;
-        }
-
-        #lastRunInfo {
-            margin-top: 5px;
-            font-size: 0.9em;
-            color: #bbb;
-        }
-    </style>
+    <title>Git Tracker</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+    <link rel="stylesheet" href="chartControls.css">
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="achievements.css">
+    <link rel="stylesheet" href="calendar.css">
+    <link rel="stylesheet" href="repositories.css">
 </head>
-
 <body>
     <header>
-        <div id="statusBanner">Loading status…</div>
-        <div>
-            <button id="runBtn" title="Run the tracker manually to log today's activity.">
-                Run Tracker Now
-            </button>
-
-            <button id="openHistoryBtn" title="Open full contribution history with zoomable chart.">
-                View Full History
-            </button>
-
+        <div class="topline">
+            <div class="brand">
+                <img src="../../assets/git-tracker.ico" alt="" width="42" height="42">
+                <div>
+                    <h1>Git Tracker</h1>
+                    <div id="statusBanner" role="status">Loading status…</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button id="settingsBtn" title="Choose folders, daily schedule and backup settings" aria-label="Settings">
+                    <svg viewBox="0 0 24 24"><path d="M10 3 9 5l-2 1-2-.3-2 3.5L4.5 11v2L3 14.8l2 3.5 2-.3 2 1 1 2h4l1-2 2-1 2 .3 2-3.5-1.5-1.8v-2L21 9.2l-2-3.5-2 .3-2-1-1-2Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+                    <span>Settings</span>
+                </button>
+                <button id="openHistoryBtn" aria-label="View Full History" title="View Full History">
+                    <svg viewBox="0 0 24 24"><path d="M3 5v5h5M3.6 10A9 9 0 1 1 5 17M12 7v5l3 2"/></svg>
+                    <span>View Full History</span>
+                </button>
+                <button id="runBtn" disabled title="Run the tracker now" aria-label="Run Tracker Now">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8Z"/></svg>
+                    <span>Run Tracker Now</span>
+                </button>
+            </div>
         </div>
+        <div class="statistics">
+            <div class="metric" id="streakBadge">
+                <svg viewBox="0 0 24 24"><path d="M9 3c1 5-5 7-5 11a8 8 0 1 0 16 0c0-3-1-5-3-7 0 2-1 4-2 4 0-4-3-7-6-8Z"/><path d="M12 13c0 2-3 3-3 5a3 3 0 1 0 6 0c0-2-2-4-3-5Z"/></svg>
+                <div><span>Current streak</span><strong id="streakValue">—</strong></div>
+            </div>
+            <div class="metric" id="longestBadge">
+                <svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 1 6 5 6M17 6h4c0 4-1 6-5 6M12 14v6M8 20h8"/></svg>
+                <div><span>Longest streak</span><strong id="longestValue">—</strong></div>
+            </div>
+            <div class="metric" id="weeklyAvgCard">
+                <svg viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>
+                <div><span>7-day average edits</span><strong id="weeklyAvgValue">—</strong></div>
+            </div>
+            <div class="achievements">
+                <div class="badge-heading"><span>Achievements</span><span id="awardCount"></span></div>
+                <div id="awards" role="group" aria-label="Achievement milestones"></div>
+            </div>
+        </div>
+        <div class="info"><span id="summary"></span><span id="streakNote"></span><span id="backupStatus"></span></div>
     </header>
-
-
-    <main>
-        <style>
-            /* fixed-height parent prevents infinite growth with responsive charts */
-            .chart-wrap {
-                position: relative;
-                /* Chart.js needs this for responsive sizing */
-                height: 360px;
-                /* pick what looks good on your screen */
-                width: 100%;
-            }
-
-            canvas {
-                display: block;
-            }
-
-            /* avoids extra inline gaps */
-
-            /* === Full-screen loading overlay === */
-            #loadingOverlay {
-                display: none;
-                /* hidden by default */
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: rgba(0, 0, 0, 0.55);
-                /* semi-transparent gray */
-                z-index: 9999;
-                /* above everything */
-                justify-content: center;
-                align-items: center;
-                flex-direction: column;
-                color: #fff;
-                font-family: sans-serif;
-            }
-
-            /* spinner circle */
-            .spinner {
-                border: 6px solid rgba(255, 255, 255, 0.3);
-                border-top: 6px solid #00e0ff;
-                border-radius: 50%;
-                width: 60px;
-                height: 60px;
-                animation: spin 1s linear infinite;
-            }
-
-            @keyframes spin {
-                0% {
-                    transform: rotate(0deg);
-                }
-
-                100% {
-                    transform: rotate(360deg);
-                }
-            }
-
-            .spinner-text {
-                margin-top: 12px;
-                font-size: 15px;
-                letter-spacing: 0.5px;
-            }
-        </style>
-        <section style="display:flex; align-items:center; gap:20px; margin-bottom:16px;">
-            <!-- current streak -->
-            <div id="streakBadge" style="
-      background:#222;
-      border:1px solid rgba(255,255,255,0.08);
-      padding:10px 14px;
-      border-radius:10px;
-      display:flex;
-      align-items:center;
-      gap:10px;">
-                <span style="font-size:20px;">🔥</span>
-                <div style="line-height:1.1;">
-                    <div style="font-size:13px; opacity:.8;">Current Streak</div>
-                    <div id="streakValue" style="font-size:22px; font-weight:700;">0 days</div>
+    <div class="workspace">
+        <main id="pages" aria-label="Activity charts" tabindex="0">
+            <section id="edits" aria-labelledby="editsTitle">
+                <div>
+                    <div class="heading">
+                        <div>
+                            <h2 id="editsTitle">Daily total edits</h2>
+                            <span id="dailyDates" aria-live="polite"></span>
+                        </div>
+                        <div id="dailyRanges" class="chart-ranges" role="group" aria-label="Daily edits time range">
+                            <button data-range="30d" aria-pressed="true">30 days</button>
+                            <button data-range="50d" aria-pressed="false">50 days</button>
+                            <button data-range="3m" aria-pressed="false">3 months</button>
+                            <button data-range="6m" aria-pressed="false">6 months</button>
+                            <button data-range="1y" aria-pressed="false">1 year</button>
+                        </div>
+                    </div>
+                    <div id="dailySeries" class="chart-series" role="group" aria-label="Visible lines">
+                        <label><input type="checkbox" role="switch" value="edits" checked>Total edits</label>
+                        <label><input type="checkbox" role="switch" value="ma7" checked>7-day average</label>
+                        <label><input type="checkbox" role="switch" value="ma30" checked>30-day average</label>
+                        <label><input type="checkbox" role="switch" value="added">Lines added</label>
+                        <label><input type="checkbox" role="switch" value="removed">Lines deleted</label>
+                    </div>
                 </div>
-            </div>
-
-            <!-- longest streak -->
-            <div id="longestBadge" style="
-      background:#222;
-      border:1px solid rgba(255,255,255,0.08);
-      padding:10px 14px;
-      border-radius:10px;
-      display:flex;
-      align-items:center;
-      gap:10px;">
-                <span style="font-size:20px;">🏆</span>
-                <div style="line-height:1.1;">
-                    <div style="font-size:13px; opacity:.8;">Longest Streak</div>
-                    <div id="longestValue" style="font-size:22px; font-weight:700;">0 days</div>
-                </div>
-            </div>
-
-            <div id="streakNote" style="opacity:.8; font-size:13px;"></div>
-        </section>
-
-        <!-- 💬 Random motivational message -->
-        <div id="motivationMessage"
-            style="margin:16px 0; text-align:center; font-size:23px; color: darkorange; font-weight: bold;">
-        </div>
-
-        <section>
-            <h3>Daily Total Edits (Adds/Removes/Total + 7/30-day MAs)</h3>
-            <div class="chart-wrap">
-                <canvas id="dailyEditsChart"></canvas>
-            </div>
-            <p id="chartHint" style="opacity:.8;font-size:20px;margin-top:6px;">
-                Thicker line = Total Edits. Moving averages are based on Total Edits only.
-            </p>
-        </section>
-        <!-- Edits for the day above! -->
-        <section style="margin-top:40px;">
-            <h3>Commits per Day (Last 30 Days)</h3>
-            <div class="chart-wrap">
-                <canvas id="commitsChart"></canvas>
-            </div>
-            <p style="opacity:.8;font-size:20px;margin-top:6px;">
-                Small daily commits build great projects 💪
-            </p>
-
-        </section>
-        <!-- Commits for the day above! -->
-        <section style="margin-top:40px;">
-            <h3>Net Lines Over Time (Cumulative)</h3>
-            <div class="chart-wrap">
-                <canvas id="netLinesChart"></canvas>
-            </div>
-            <p style="opacity:.8;font-size:20px;margin-top:6px;">
-                Computed as a running total of (adds − removes), clamped at 0.
-            </p>
-        </section>
-        <!-- Net Lines for the day above! -->
-        <!-- 💠💠💠 DAILY + WEEKLY REPO CONTRIBUTION CHARTS SIDE BY SIDE 💠💠💠 -->
-        <section style="
-          margin-top:40px;
-          display:grid;
-          grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-          gap:30px;
-          align-items:start;
-        ">
-            <!-- 📊 Per-Repo Contribution (Today) -->
-            <div>
-                <h3>Per-Repo Contribution (Today)</h3>
                 <div class="chart-wrap">
-                    <canvas id="repoPieChart"></canvas>
+                    <canvas id="dailyEditsChart" role="img" aria-label="Daily edits and moving averages" aria-describedby="dailyDates chartHint"></canvas>
+                    <p id="dailyNotice" role="status" hidden></p>
                 </div>
-                <p style="opacity:.8;font-size:14px;margin-top:6px;">
-                    Shows each repository's percentage of today's total edits.
-                </p>
-            </div>
-
-            <!-- 📊 Per-Repo Contribution (Last 7 Days) -->
-            <div>
-                <h3>Per-Repo Contribution (Last 7 Days)</h3>
+                <p id="chartHint">Total edits include additions and deletions. Both moving averages use total edits.</p>
+            </section>
+            <section id="commits" aria-labelledby="commitsTitle">
+                <div class="heading">
+                    <div><h2 id="commitsTitle">Commits per day</h2><span id="commitPeriod">Last 30 days</span></div>
+                    <div class="chart-summary" id="commitSummary"></div>
+                </div>
+                <div class="chart-wrap"><canvas id="commitsChart" role="img" aria-label="Daily Git commits" aria-describedby="commitSummary commitNote"></canvas></div>
+                <p id="commitNote">Gaps indicate days without tracking data.</p>
+            </section>
+            <section id="net" aria-labelledby="netTitle">
+                <div class="heading">
+                    <h2 id="netTitle">Cumulative net lines</h2>
+                    <span>All time <strong id="netTotal"></strong></span>
+                </div>
                 <div class="chart-wrap">
-                    <canvas id="repoChartWeek"></canvas>
+                    <canvas id="netLinesChart" aria-label="Cumulative net lines by date" aria-describedby="netInfo"></canvas>
+                    <div id="netMarkers" role="group" aria-label="Earned achievements by date"></div>
                 </div>
-                <p style="opacity:.8;font-size:14px;margin-top:6px;">
-                    Shows each repository's percentage of total edits over the last 7 days.
-                </p>
-            </div>
-        </section>
-        <!-- 💠💠💠 END OF SIDE-BY-SIDE REPO CONTRIBUTION CHARTS 💠💠💠 -->
-
-
-        <section style="margin-top:40px;">
-            <h3>Run Duration & Status Timeline (Last 30 Runs)</h3>
-            <div class="chart-wrap">
-                <canvas id="runTimelineChart"></canvas>
-            </div>
-            <p style="opacity:.8;font-size:20px;margin-top:6px;">
-                Each dot = one tracker run. Green = success, Red = failure. Y-axis shows duration (ms).
-            </p>
-        </section>
-
-        <!-- ✅ add this back so renderer.js can update it -->
-        <p id="summary" style="margin-top:14px; opacity:.9;"></p>
-
-        <!-- 🌀 Full-screen loading overlay -->
-        <div id="loadingOverlay">
-            <div class="spinner"></div>
-            <p class="spinner-text">Running Tracker… Please wait ⏳</p>
+                <p id="netInfo">Lifetime additions minus deletions since tracking began.</p>
+            </section>
+            <section id="calendar" aria-labelledby="calendarTitle">
+                <div class="calendar-tools">
+                    <div class="heading">
+                        <h2 id="calendarTitle">Contribution calendar</h2>
+                        <div class="calendar-year" role="group" aria-label="Calendar year">
+                            <button id="previousYear" aria-label="Previous year" disabled>&#8249;</button>
+                            <strong id="calendarYear"></strong>
+                            <button id="nextYear" aria-label="Next year" disabled>&#8250;</button>
+                        </div>
+                        <div class="repo-search">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><path d="M12 12L18 18"/></svg>
+                            <input id="calendarRepo" role="combobox" aria-label="Search repositories for the calendar"
+                                aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+                                aria-controls="calendarOptions" placeholder="All repositories">
+                            <div id="calendarOptions" role="listbox" aria-label="Repositories" hidden></div>
+                        </div>
+                    </div>
+                    <div class="calendar-info">
+                        <output id="calendarReadout" aria-live="polite"></output>
+                        <div class="heat-key" aria-label="Total edits per day">
+                            <i class="untracked"></i> Untracked <span>0</span>
+                            <i data-level="0" title="0 edits"></i><i data-level="1" title="1&ndash;49 edits"></i>
+                            <i data-level="2" title="50&ndash;99 edits"></i><i data-level="3" title="100&ndash;249 edits"></i>
+                            <i data-level="4" title="250&ndash;499 edits"></i><i data-level="5" title="500+ edits"></i>
+                            500+ edits
+                        </div>
+                    </div>
+                </div>
+                <div id="months" role="group" aria-label="Daily total edits"></div>
+            </section>
+            <section id="repositories" aria-labelledby="repoTitle">
+                <div class="heading"><h2 id="repoTitle">Repository contributions</h2></div>
+                <div class="comparison">
+                    <article id="repoMonth" aria-labelledby="repoMonthTitle">
+                        <div class="period"><h3 id="repoMonthTitle">Last 30 Days</h3><span></span></div>
+                        <div class="breakdown">
+                            <div class="chart-wrap">
+                                <canvas id="repoMonthChart" role="img" aria-label="Repository edits, Last 30 Days"></canvas>
+                                <div class="repo-total" hidden><strong></strong>edits</div>
+                            </div>
+                            <ol class="repo-legend" aria-label="Share of edits, Last 30 Days"></ol>
+                        </div>
+                    </article>
+                    <article id="repoYear" aria-labelledby="repoYearTitle">
+                        <div class="period"><h3 id="repoYearTitle">Last Year</h3><span></span></div>
+                        <div class="breakdown">
+                            <div class="chart-wrap">
+                                <canvas id="repoYearChart" role="img" aria-label="Repository edits, Last Year"></canvas>
+                                <div class="repo-total" hidden><strong></strong>edits</div>
+                            </div>
+                            <ol class="repo-legend" aria-label="Share of edits, Last Year"></ol>
+                        </div>
+                    </article>
+                </div>
+                <p>Each share counts lines added and deleted. Hover over a slice or repository for details.</p>
+            </section>
+            <section id="runs" aria-labelledby="runsTitle">
+                <div class="heading">
+                    <div><h2 id="runsTitle">Run duration and status</h2><span id="runPeriod">Last 30 runs</span></div>
+                    <div class="chart-summary" id="runSummary" hidden>
+                        <span id="successfulRuns"></span><span id="failedRuns"></span>
+                    </div>
+                </div>
+                <div class="chart-wrap"><canvas id="runTimelineChart" role="img" aria-label="Duration and status of tracker runs" aria-describedby="runSummary runNote"></canvas></div>
+                <p id="runNote">Hover over a run to see its time, duration and status.</p>
+            </section>
+        </main>
+        <nav id="chartNav" aria-label="Jump to chart"></nav>
+    </div>
+    <div id="repoTooltip" role="tooltip" hidden></div>
+    <dialog id="repoOthers" aria-labelledby="othersTitle" aria-describedby="othersSummary">
+        <div class="heading">
+            <h2 id="othersTitle"></h2>
+            <button type="button" aria-label="Close repository list" autofocus>×</button>
         </div>
-
-
-
-    </main>
-
-
-
-
+        <p id="othersSummary"></p>
+        <ol class="repo-legend" tabindex="0" aria-label="Other repositories by share of all edits"></ol>
+    </dialog>
+    <div id="loadingOverlay" role="status"><div class="spinner"></div>Running tracker…</div>
+    <aside id="unlock" class="medal-stage" aria-label="New achievement" hidden>
+        <div class="medal-holder" aria-hidden="true"></div>
+        <div>
+            <div role="status" aria-atomic="true">
+                <div class="medal-kicker">Achievement unlocked</div>
+                <h2></h2>
+                <p class="medal-lines"></p>
+            </div>
+            <button class="view-medal">View medal</button>
+        </div>
+        <button class="close-medal" aria-label="Dismiss achievement">&#215;</button>
+    </aside>
+    <dialog id="gallery" aria-label="Achievement medals">
+        <div class="medal-stage">
+            <div class="medal-holder" aria-hidden="true"></div>
+            <div class="medal-details">
+                <div aria-live="polite" aria-atomic="true">
+                    <div class="medal-kicker"></div>
+                    <h2></h2>
+                    <p class="medal-lines"></p>
+                    <p id="medalState"></p>
+                </div>
+                <button id="replayMedal">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5 M3.5 7A7 7 0 1 1 4 14"/></svg>
+                    <span>Replay unlock</span>
+                </button>
+            </div>
+        </div>
+        <button class="close-medal" aria-label="Close achievements" autofocus>&#215;</button>
+        <div id="medalGrid" role="group" aria-label="Milestones by cumulative net lines"></div>
+    </dialog>
     <script src="renderer.js"></script>
 </body>
-
 </html>

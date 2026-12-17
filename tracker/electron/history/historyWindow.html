@@ -3,158 +3,55 @@
 
 <head>
     <meta charset="UTF-8" />
-    <title>Git-Tracker — Full History</title>
-    <style>
-        body {
-            background: #1e1e1e;
-            color: #eee;
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-        }
-
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-        }
-
-        .actions {
-            display: flex;
-            gap: 8px;
-        }
-
-        button {
-            background: #4caf50;
-            border: none;
-            padding: 8px 14px;
-            border-radius: 4px;
-            color: #fff;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background: #43a047;
-        }
-
-        .chart-wrap {
-            margin: 10px 20px 40px 20px;
-            position: relative;
-            height: 600px;
-            max-height: 70vh;
-            width: calc(100% - 40px);
-            /* keep width inside window */
-            background: linear-gradient(145deg, #28422c, #041601);
-            box-shadow: inset 0 0 10px rgba(16, 235, 8, 0.6);
-            border-radius: 8px;
-            padding: 10px;
-            overflow-x: hidden;
-            /* 🚫 prevent horizontal scroll */
-            overflow-y: auto;
-            /* ✅ allow vertical scroll */
-            box-sizing: border-box;
-            /* prevent internal padding from expanding width */
-        }
-
-
-        canvas {
-            display: block;
-            width: 100% !important;
-            /* 🔒 force canvas width to parent */
-            height: auto !important;
-            cursor: grab;
-        }
-
-        canvas:active {
-            cursor: grabbing;
-        }
-
-
-        /* --- Badges strip (below chart) --- */
-        .badges-wrap {
-            margin-top: 26px;
-            margin-bottom: 60px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 20px;
-            align-items: flex-start;
-        }
-
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
-            border-radius: 999px;
-            background: #2a2a2a;
-            border: 1px solid rgba(255, 255, 255, .08);
-            color: #e6e6e6;
-            font-size: 18px;
-            line-height: 1;
-            box-shadow: 0 1px 2px rgba(241, 238, 238, 0.45);
-            transition: background .5s;
-        }
-
-        .badge:hover {
-            background: #086b0d;
-            box-shadow: 0 4px 4px rgba(243, 241, 241, 0.45);
-            cursor: pointer;
-        }
-
-        .badge .emoji {
-            font-size: 22px
-        }
-
-        .badge .name {
-            font-weight: 600
-        }
-
-        .badge .desc {
-            opacity: .75
-        }
-
-        .badges-empty {
-            margin-top: 16px;
-            margin-bottom: 30px;
-            opacity: .7;
-            font-size: 14px;
-        }
-    </style>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+    <title>Git Tracker — Full History</title>
+    <link rel="stylesheet" href="../chartControls.css">
+    <link rel="stylesheet" href="../history.css">
 </head>
 
 <body>
     <header>
-        <h2>📜 Full Coding History</h2>
-        <div class="actions">
-            <button id="resetZoomBtn">Reset Zoom</button>
-            <button id="closeBtn">Close</button>
+        <div>
+            <h1>Full coding history</h1>
+            <div id="historyDates" aria-live="polite"></div>
         </div>
+        <div id="historyRanges" class="chart-ranges" role="group" aria-label="History time range">
+            <button data-range="6m" aria-pressed="false">6 months</button>
+            <button data-range="1y" aria-pressed="false">1 year</button>
+            <button data-range="2y" aria-pressed="false">2 years</button>
+            <button data-range="all" aria-pressed="true">All Time</button>
+        </div>
+        <button id="closeBtn" aria-label="Close history" title="Close history">&times;</button>
     </header>
-
-    <p style="opacity:.8;margin-top:-10px;margin-bottom:16px;">
-        Zoom with the mouse wheel or pinch. Click and drag horizontally to pan through time.
-    </p>
-
-    <div class="chart-wrap">
-        <canvas id="historyChart"></canvas>
-    </div>
-
-    <!-- Achievement Badges -->
-    <div id="achievementBadges" class="badges-wrap"></div>
-    <div id="achievementBadgesEmpty" class="badges-empty" style="display:none;">
-        No badges yet — keep coding! Your first milestone unlocks at 1,000 net lines. 💪
-    </div>
-
-
-    <!-- Chart.js 4 + Zoom plugin 2 (CDN UMD builds) -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/luxon@3"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1"></script>
-
+    <main>
+        <div class="tools">
+            <div id="historySeries" class="chart-series" role="group" aria-label="Visible lines">
+                <label><input type="checkbox" role="switch" value="edits" checked>Total edits</label>
+                <label><input type="checkbox" role="switch" value="added">Lines added</label>
+                <label><input type="checkbox" role="switch" value="removed">Lines deleted</label>
+            </div>
+            <div class="zoom" role="group" aria-label="Zoom controls">
+                <button id="zoomOut" aria-label="Zoom out" disabled>&minus;</button>
+                <button id="zoomIn" aria-label="Zoom in" disabled>+</button>
+                <button id="resetZoomBtn" disabled>Reset zoom</button>
+            </div>
+        </div>
+        <div class="chart-wrap">
+            <canvas id="historyChart" role="img" aria-label="Daily lines edited" aria-describedby="historyDates historyHint"></canvas>
+            <div id="historyNotice" role="status">Loading history&hellip;</div>
+            <div id="cursorLine" hidden></div>
+            <div id="dayDetails" hidden></div>
+        </div>
+        <div id="historyHint">
+            <span id="density"></span>
+            <span>Scroll or pinch to zoom. Drag to pan.</span>
+        </div>
+        <section aria-label="Lifetime progress">
+            <h2>Lifetime progress</h2>
+            <div id="achievementBadges" class="badges-wrap"></div>
+            <div id="achievementBadgesEmpty" hidden>Your first medal unlocks at 10,000 cumulative net lines.</div>
+        </section>
+    </main>
     <script src="historyRenderer.js"></script>
 </body>
 
