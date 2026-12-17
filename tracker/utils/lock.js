@@ -1,13 +1,12 @@
 // tracker/utils/lock.js
 const fs = require("fs");
-const path = require("path");
-
-const lockPath = path.join(__dirname, "..", "data", "tracker.lock");
+const { dataDir, lockPath } = require("../storage");
 const MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 // 1️⃣ Create or verify the lock
 function acquireLock() {
 	try {
+		fs.mkdirSync(dataDir, { recursive: true });
 		if (fs.existsSync(lockPath)) {
 			const stats = fs.statSync(lockPath);
 			const age = Date.now() - stats.mtimeMs;
@@ -22,9 +21,10 @@ function acquireLock() {
 		}
 
 		const data = `PID=${process.pid}\nSTART=${new Date().toISOString()}\n`;
-		fs.writeFileSync(lockPath, data, "utf8");
+		fs.writeFileSync(lockPath, data, { flag: "wx" });
 		return { ok: true };
 	} catch (err) {
+		if (err.code === "EEXIST") return { ok: false, reason: "active" };
 		return { ok: false, reason: "error", error: err };
 	}
 }

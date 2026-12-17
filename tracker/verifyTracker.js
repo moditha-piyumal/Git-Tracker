@@ -1,23 +1,17 @@
 // STEP 5 - PART 2: Verification Logic
 const path = require("path");
-const Database = require("../electron_modules/node_modules/better-sqlite3");
+const fs = require("fs");
+const { openDatabase, openReader } = require("./db");
+const { logDir } = require("./storage");
 const { spawn } = require("child_process");
 const { app, BrowserWindow, ipcMain, shell } = require("electron");
 
-// const { ipcMain, shell } = require("electron");
-// const logDir = path.join(__dirname, "data", "logs");
-
-// =============================================
-// Step 7.1 — Backend Query Layer for Verifier
-// =============================================
-
-// Path to the main database file
-const dbPath = path.join(__dirname, "data", "gittracker.db");
+openDatabase().close();
 
 // Fetch the most recent runs from the database
 function getRecentRuns(limit = 5) {
 	try {
-		const db = new Database(dbPath, { readonly: true });
+		const db = openReader();
 		const rows = db
 			.prepare(
 				`SELECT finished_at, status, duration_ms, scanned_repos, error_message
@@ -94,12 +88,9 @@ if (require.main === module) {
 	process.exit(0);
 }
 
-// --- Database location ---
-// const dbPath = path.join(__dirname, "data", "gittracker.db");
-
 // --- Helper: check if today's data exists ---
 function checkTodayRecord() {
-	const db = new Database(dbPath);
+	const db = openReader();
 	const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 	const stmt = db.prepare(
 		"SELECT COUNT(*) AS count FROM daily_totals WHERE date_yyyy_mm_dd = ?"
@@ -135,12 +126,7 @@ function createWindow(mode) {
 		// ==========================================
 		try {
 			const today = new Date().toLocaleDateString("en-CA");
-			const logPath = path.join(
-				__dirname,
-				"data",
-				"logs",
-				`tracker-${today}.log`
-			);
+			const logPath = path.join(logDir, "tracker-" + today + ".log");
 			let content = "";
 
 			if (fs.existsSync(logPath)) {
@@ -182,13 +168,6 @@ app.on("window-all-closed", () => {
 	app.quit();
 });
 
-// ✅ Move these two require lines to the top of the file (if not already there)
-const fs = require("fs");
-// Combine shell with your existing Electron import (no need to redeclare ipcMain)
-// So at the top of the file, you should now have:
-/// const { app, BrowserWindow, ipcMain, shell } = require("electron");
-
-const logDir = path.join(__dirname, "data", "logs");
 ipcMain.on("open-log", () => {
 	try {
 		const today = new Date().toLocaleDateString("en-CA");
