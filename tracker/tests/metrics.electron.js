@@ -68,25 +68,41 @@ async function dailyControls(js) {
 	assert.deepEqual(initial.range, ["30d"]);
 	assert.deepEqual(initial.switches, ["edits", "ma7", "ma30"]);
 	assert.deepEqual(initial.visible, [false, false, true, true, true]);
-	assert.equal(initial.labels.length, 30);
-	assert.equal(initial.labels[0], day(-29));
+	assert.equal(initial.labels.length, 8);
+	assert.equal(initial.labels[0], day(-7));
 	await toggle("added");
 	assert.deepEqual((await state()).visible, [true, false, true, true, true]);
 	await toggle("removed");
 	await toggle("edits");
-	for (const [key, interval] of Object.entries({
+	const intervals = {
 		"50d": { days: 50 }, "3m": { months: 3 }, "6m": { months: 6 }, "1y": { years: 1 }, "30d": { days: 30 },
-	})) {
+	};
+	for (const key of Object.keys(intervals)) {
 		await select(key);
 		const current = await state();
 		assert.equal(current.id, initial.id);
 		assert.deepEqual(current.range, [key]);
+		assert.deepEqual(current.labels, initial.labels);
+		assert.ok(current.lengths.every(n => n === current.labels.length));
+		assert.deepEqual(current.visible, [true, true, false, true, true]);
+		assert.deepEqual(await js("Chart.getChart('commitsChart').data.labels"), initial.labels);
+	}
+	assert.match(await js("commitNote.textContent"), /7 of 8 days tracked/);
+	// Older history restores full windows even if they start with missing days.
+	const db = openDatabase();
+	db.prepare("INSERT INTO daily_totals(date_yyyy_mm_dd) VALUES (?)").run(day(-400));
+	await js("refreshDashboard()");
+	for (const [key, interval] of Object.entries(intervals)) {
+		await select(key);
+		const current = await state();
 		assert.equal(current.labels[0], rangeStart(day(0), interval));
 		assert.equal(current.labels.at(-1), day(0));
 		assert.ok(current.lengths.every(n => n === current.labels.length));
-		assert.deepEqual(current.visible, [true, true, false, true, true]);
-		assert.equal(await js("Chart.getChart('commitsChart').data.labels.length"), 30);
+		assert.equal(await js("Chart.getChart('commitsChart').data.labels[0]"), day(-29));
 	}
+	db.prepare("DELETE FROM daily_totals WHERE date_yyyy_mm_dd=?").run(day(-400));
+	db.close();
+	await js("refreshDashboard()");
 	await toggle("added");
 	await toggle("removed");
 	await toggle("ma7");

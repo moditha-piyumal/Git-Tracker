@@ -55,6 +55,10 @@ async function test() {
 			starts: sections.map(s=>s.offsetTop), heights: sections.map(s=>s.offsetHeight)
 		};
 	})()`);
+	// Electron can still resize the content area as the native menu appears.
+	// Compare navigation frames at a known viewport size.
+	win.setContentSize(940, 650);
+	await until(() => js("innerWidth === 940 && innerHeight === 650"), "initial viewport");
 	const initial = await layout();
 	const assertFrame = view => {
 		assert.ok(view.separate && !view.overflow, JSON.stringify(view));

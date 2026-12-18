@@ -111,7 +111,10 @@ function summarize(rows, today, lastAutomatic) {
 	const through = pending ? end - 1 : end;
 	const week = { ...average(through, 7), through: isoDay(through) };
 	function series(range) {
-		const start = numberOfDay(rangeStart(today, range));
+		// Only trim dates before tracking began. A gap inside a shorter window
+		// is still meaningful when there are older records outside that window.
+		const first = rows.length ? numberOfDay(rows[0].date) : Infinity;
+		const start = Math.max(first, numberOfDay(rangeStart(today, range)));
 		const labels = [], edits = [], added = [], removed = [], commits = [], ma7 = [], ma30 = [];
 		for (let day = start; day <= end; day++) {
 			const row = byDay.get(day);

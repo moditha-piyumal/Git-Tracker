@@ -61,6 +61,7 @@ async function test() {
 	const away = () => web.sendInputEvent({type:"mouseMove",x:15,y:25});
 	await waitFor("document.querySelectorAll('.empty').length===6");
 	await check("Object.keys(Chart.instances).length", 0);
+	await check("dailyDates.textContent + commitPeriod.textContent + commitNote.textContent", "");
 	db.exec("INSERT INTO repos(name,path) VALUES('atlas','Projects/atlas')");
 	addRun.run(day(-50)+" 00:02:10","failed",null,0);
 	win.emit("focus");
@@ -73,6 +74,30 @@ async function test() {
 	await check("runTimelineChart.hidden",false);
 	await check("statusBanner.textContent.includes('0 ms')",true);
 	await check(chart("runTimelineChart","c.data.datasets[0].data"),[null,0]);
+	addDay.run(day(0), 12, 0, 1);
+	await js("refreshDashboard()");
+	await delay(400);
+	const charts = ["dailyEditsChart", "commitsChart"];
+	for (const name of charts) {
+		await check(chart(name,"c.data.labels"), [today]);
+		await check(chart(name,"Math.abs(c.scales.x.getPixelForValue(0) - (c.chartArea.left+c.chartArea.right)/2)<1"), true);
+	}
+	await check("commitNote.textContent.startsWith('1 day tracked.')", true);
+	addDay.run(day(-1), 20000, 2500, 5);
+	await js("refreshDashboard()");
+	await delay(400);
+	for (const name of charts) {
+		await check(chart(name,"c.data.labels"), [day(-1),today]);
+		await check(chart(name,"Math.abs(c.scales.x.getPixelForValue(1)-c.scales.x.getPixelForValue(0)-c.chartArea.width)<1"), true);
+	}
+	await check("dailyDates.textContent === commitPeriod.textContent && !!dailyDates.textContent", true);
+	await check("commitSummary.textContent", "6 commits");
+	await check("commitNote.textContent.startsWith('All 2 days tracked.')", true);
+	await capture("two-day-edits");
+	await jump("commits");
+	await capture("two-day-commits");
+	await jump("edits");
+	db.exec("DELETE FROM daily_totals");
 	addDay.run(day(-1),0,0,0);
 	addRun.run(day(-48)+" 09:40:01","success",1,1);
 	win.emit("focus");
