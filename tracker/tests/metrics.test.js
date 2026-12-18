@@ -72,7 +72,37 @@ test("moving averages use the preceding 29 calendar days outside the visible ran
 	assert.deepEqual(series.ma30, [15.5, 16.5]);
 	assert.deepEqual(series.ma7, [27, 28]);
 	assert.equal(stats.series({ days: 3 }).ma30[0], null);
-	assert.equal(stats.series({ days: 50 }).labels.length, 50);
+	assert.equal(stats.series({ days: 50 }).labels.length, 31);
+});
+
+test("daily edits and commits start at the first saved date, including a zero day", t => {
+	const db = fixture(t);
+	const snapshot = () => dashboard(db, day(18));
+	assert.deepEqual(snapshot().daily.labels, []);
+	assert.deepEqual(snapshot().commits.labels, []);
+	const add = db.prepare("INSERT INTO daily_totals(date_yyyy_mm_dd,insertions,commits) VALUES (?,?,?)");
+	add.run(day(18), 12, 1);
+	assert.deepEqual(snapshot().daily.labels, [day(18)]);
+	add.run(day(17), 22500, 5);
+	const { daily, commits } = snapshot();
+	assert.deepEqual(daily.labels, [day(17), day(18)]);
+	assert.deepEqual(daily.edits, [22500, 12]);
+	assert.deepEqual(commits, { labels: daily.labels, commits: [5, 1] });
+	add.run(day(15), 0, 0);
+	const earlier = snapshot();
+	assert.deepEqual(earlier.daily.labels, [day(15), day(16), day(17), day(18)]);
+	assert.deepEqual(earlier.daily.edits, [0, null, 22500, 12]);
+	assert.deepEqual(earlier.commits.commits, [0, null, 5, 1]);
+});
+
+test("returning after a break keeps the full 30-day window and pending today", t => {
+	const db = fixture(t);
+	db.exec(`INSERT INTO daily_totals(date_yyyy_mm_dd,insertions,commits) VALUES
+		('2025-12-01',10,1), ('2026-01-17',20,2)`);
+	const { daily, commits } = dashboard(db, day(18));
+	assert.equal(daily.labels[0], "2025-12-01");
+	assert.equal(commits.labels[0], "2025-12-20");
+	assert.deepEqual(commits.commits, [...Array(28).fill(null), 2, null]);
 });
 
 test("daily chart caps a leap-year window without discarding earlier average inputs", t => {

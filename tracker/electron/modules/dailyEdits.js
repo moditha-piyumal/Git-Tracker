@@ -39,19 +39,21 @@ module.exports = function dailyEdits(Chart, isolatedPoint) {
 	function draw() {
 		if (!snapshot) return;
 		const { daily, totalDays } = snapshot;
-		const end = daily.labels.at(-1);
-		const start = rangeStart(end, intervals[selected.dataset.range]);
-		const offset = daily.labels.indexOf(start);
-		const labels = daily.labels.slice(offset);
-		document.getElementById("dailyDates").textContent = dates.formatRange(new Date(start), new Date(end));
+		const period = document.getElementById("dailyDates");
 
 		// The shared layout owns the first-run panel and its Settings/Run action.
 		if (!totalDays) {
+			period.textContent = "";
 			chart?.destroy();
 			chart = null;
 			notice.hidden = true;
 			return;
 		}
+		const end = daily.labels.at(-1);
+		const start = rangeStart(end, intervals[selected.dataset.range]);
+		const offset = daily.labels.findIndex(date => date >= start);
+		const labels = daily.labels.slice(offset);
+		period.textContent = dates.formatRange(new Date(labels[0]), new Date(end));
 		const datasets = lines.map(({ key, ...style }, i) => ({
 			...style,
 			label: inputs[i].labels[0].textContent,
@@ -70,6 +72,7 @@ module.exports = function dailyEdits(Chart, isolatedPoint) {
 		canvas.hidden = Boolean(message);
 		if (chart) {
 			chart.data.labels = labels;
+			chart.options.scales.x.offset = labels.length === 1;
 			datasets.forEach(({ data, hidden }, i) => {
 				chart.data.datasets[i].data = data;
 				chart.setDatasetVisibility(i, !hidden);
@@ -90,6 +93,7 @@ module.exports = function dailyEdits(Chart, isolatedPoint) {
 				plugins: { legend: { display: false } },
 				scales: {
 					x: {
+						offset: labels.length === 1,
 						ticks: {
 							color: "#bbb", maxRotation: 0, autoSkip: true, maxTicksLimit: 12, autoSkipPadding: 18,
 							callback(value) {

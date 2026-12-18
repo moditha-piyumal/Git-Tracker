@@ -1,4 +1,4 @@
-# Git Tracker 2.1.0
+# Git Tracker 2.1.1
 
 Git Tracker is a Windows desktop app for following your coding activity across several Git repositories. Choose your project folders once, then use the dashboard to see how many commits and line edits you recorded, which repositories contributed most, and how your activity changed over time. Tracking and charts run locally in a SQLite database. An optional encrypted backup can be copied to a private Google Drive folder through Google Drive for desktop.
 
@@ -12,7 +12,7 @@ Git Tracker is a Windows desktop app for following your coding activity across s
 
 You need **Windows x64** and **Git for Windows** on your PATH. Open PowerShell and run `git --version` to check that Git is available. The installed app includes its Electron runtime and SQLite module, so a separate Node.js installation is only needed to build from source.
 
-1. Run `Git-Tracker-Setup-2.1.0.exe` and open **Git Tracker** from the Start menu. If you have the source checkout, see [Build from source](#build-from-source) to produce the installer.
+1. Run `Git-Tracker-Setup-2.1.1.exe` and open **Git Tracker** from the Start menu. If you have the source checkout, see [Build from source](#build-from-source) to produce the installer.
 2. Open **Settings → Tracking → Add folders**. Select a repository directly or choose a parent folder that contains several projects. You can add folders from multiple drives.
 3. Choose **Save & scan** and expand **Saved repositories** to check what Git Tracker found. Hidden directories and common dependency and build directories such as `node_modules` and `dist` are skipped.
 4. Close Settings and select **Run Tracker Now**. Use **Commits per day** or **Daily total edits** to see the result. A fresh profile starts collecting from the day you add each folder.
@@ -35,9 +35,11 @@ The Windows installer sets up one daily Task Scheduler job, at **11 PM local tim
 
 ## Read the dashboard
 
+**Daily total edits** and **Commits per day** start at your first tracked date if it falls within the selected range. With two days of history, those two dates fill the chart. After tracking begins, missing days stay visible as gaps and recorded days with no activity show zero.
+
 | View | What it shows and how to use it |
 | --- | --- |
-| **Daily total edits** | Starts at **30 days**. Choose **50 days**, **3 months**, **6 months**, or **1 year** for a wider view. Toggle added lines, deleted lines, total edits, or the 7- and 30-day moving averages independently. |
+| **Daily total edits** | Defaults to the last **30 days**. Choose **50 days**, **3 months**, **6 months**, or **1 year** for a wider view. Toggle added lines, deleted lines, total edits, or the 7- and 30-day moving averages independently. |
 | **Commits per day** | Shows counts for the last 30 days. Hover over a point for the exact date and count. |
 | **Cumulative net lines** | Adds each day’s net change to the running total. The curve can fall on days with more deletions than additions. Select a shield to open the corresponding achievement and see its earned date. [Preview achievement markers](screenshots/phase-16/net.png) |
 | **Contribution calendar** | Shows a year as monthly grids, with red through yellow indicating increasing total edits. Search for a repository by name to filter the calendar. [Preview the calendar](screenshots/phase-16/calendar.png) |
@@ -92,7 +94,7 @@ npm run dist:win
 node packaging/verify.cjs
 ```
 
-The build creates `dist/Git-Tracker-Setup-2.1.0.exe`. It is unsigned, so Windows may show an unknown-publisher prompt. The verifier checks the packaged sources, native SQLite module, supplied icon and exclusion of local app data. [Release and verification report](PHASE_17_Report.md)
+The build creates `dist/Git-Tracker-Setup-2.1.1.exe`. It is unsigned, so Windows may show an unknown-publisher prompt. The verifier checks the packaged sources, native SQLite module, supplied icon and exclusion of local app data. [2.1.0 release and verification report](PHASE_17_Report.md)
 
 The tracker, database, backup code and Windows scheduling live under [`tracker/`](tracker/). The Electron windows and charts are under [`tracker/electron/`](tracker/electron/), and the Windows installer configuration is under [`packaging/`](packaging/). The app uses Electron, Node.js, Chart.js, SQLite through `better-sqlite3`, and Windows Task Scheduler.
 

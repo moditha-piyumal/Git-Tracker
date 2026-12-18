@@ -20,6 +20,7 @@ function draw(Chart, id, labels, dataset, ticks, tooltip, unit) {
 	const previous = Chart.getChart(canvas);
 	if (previous) {
 		previous.data.labels = labels;
+		previous.options.scales.x.offset = labels.length === 1;
 		Object.assign(previous.data.datasets[0], dataset);
 		previous.options.plugins.tooltip.callbacks = tooltip;
 		previous.setActiveElements([]);
@@ -42,6 +43,7 @@ function draw(Chart, id, labels, dataset, ticks, tooltip, unit) {
 			},
 			scales: {
 				x: {
+					offset: labels.length === 1,
 					grid: { color: "#ffffff0b" },
 					ticks: { color: "#bbb", maxRotation: 0, autoSkipPadding: 20, maxTicksLimit: 12, callback: ticks },
 				},
@@ -60,15 +62,24 @@ module.exports = function activityCharts(Chart) {
 		const sum = recorded.reduce((n, value) => n + value, 0);
 		const summary = byId("commitSummary");
 		summary.replaceChildren();
-		byId("commitPeriod").textContent = "Last 30 days · " + fullDay.formatRange(Date.parse(labels[0]), Date.parse(labels.at(-1)));
+		const days = labels.length;
+		const prefix = days === 30 ? "Last 30 days · " : "";
+		byId("commitPeriod").textContent = days
+			? prefix + fullDay.formatRange(Date.parse(labels[0]), Date.parse(labels.at(-1)))
+			: "";
 		if (recorded.length) {
 			const badge = document.createElement("span");
 			badge.textContent = plural(sum, "commit");
 			summary.append(badge);
 		}
-		byId("commitNote").textContent = recorded.length < 30
-			? recorded.length + " of 30 days tracked. Gaps indicate missing data."
-			: "All 30 days tracked. Hover over a point for the daily count.";
+		const note = byId("commitNote");
+		if (!recorded.length) note.textContent = "";
+		else if (recorded.length < days) {
+			note.textContent = recorded.length + " of " + days + " days tracked. Gaps indicate missing data.";
+		} else {
+			const coverage = days === 1 ? "1 day tracked." : "All " + days + " days tracked.";
+			note.textContent = coverage + " Hover over a point for the daily count.";
+		}
 
 		const { statuses, durations, scanned } = timeline;
 		const success = statuses.filter(status => status === "success").length;
